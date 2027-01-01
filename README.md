@@ -36,19 +36,19 @@ AI-generated flashcards with difficulty levels. Users can star cards, track revi
 AI-generated multiple-choice quizzes with scoring, detailed results, and performance analytics. Up to 3 quiz sets per document. Quiz history is tracked with completion timestamps and scores for the learning dashboard.
 
 ### 💬 Contextual AI Chat (RAG)
-Ask follow-up questions about your document and get contextually grounded answers. The system uses **Retrieval-Augmented Generation (RAG)** — the user's question is vector-embedded, matched against the document's chunks via MongoDB Atlas Vector Search, and the relevant context is fed to **Gemini** alongside the conversation history to produce a grounded answer.
+Ask follow-up questions about your document and get contextually grounded answers. The system uses **Retrieval-Augmented Generation (RAG)** — the user's question is vector-embedded, matched against the document's chunks via MongoDB Atlas Vector Search, and the relevant context is fed to **OpenAI** alongside the conversation history to produce a grounded answer.
 
 ### 💡 Concept Explainer
 Highlight or type any concept and get a clear, document-aware explanation from the AI. Uses the document's extracted text as context for accurate, learner-friendly breakdowns.
 
 ### 🎙️ Voice Overview
-One-click audio summaries for on-the-go revision. The backend generates a voiceover script from the document via Gemini, then converts it to natural speech using **ElevenLabs TTS**, uploads the audio to **Cloudinary**, and returns the URL.
+One-click audio summaries for on-the-go revision. The backend generates a voiceover script from the document via OpenAI, then converts it to natural speech using **ElevenLabs TTS**, uploads the audio to **Cloudinary**, and returns the URL.
 
 ### 🎧 Podcast Overview
 Long-form, two-speaker podcast-style deep dives into the study material. Uses **ElevenLabs Text-to-Dialogue** with two distinct voice IDs to create a conversational, engaging audio experience.
 
 ### 🎬 Video Overview
-AI-generated video recaps combining visuals and narration, entirely server-rendered. Gemini generates a structured JSON with slide data and layout types → **OpenAI DALL-E** generates content-specific images for slides (in parallel with audio) → **ElevenLabs** generates per-slide voiceover audio → **Remotion** bundles and renders a React-based video composition server-side with 18 different slide layouts (title, hero, bullet points, comparison, flowchart, code, timeline, table, etc.) → FFmpeg stitches audio → Cloudinary upload.
+AI-generated video recaps combining visuals and narration, entirely server-rendered. OpenAI generates a structured JSON with slide data and layout types → **OpenAI DALL-E** generates content-specific images for slides (in parallel with audio) → **ElevenLabs** generates per-slide voiceover audio → **Remotion** bundles and renders a React-based video composition server-side with 18 different slide layouts (title, hero, bullet points, comparison, flowchart, code, timeline, table, etc.) → FFmpeg stitches audio → Cloudinary upload.
 
 ### 🎤 Real-Time Voice Chat (AI Tutor)
 Live voice conversations with an AI tutor that understands your documents. Powered by **Vapi.ai** (WebRTC) on the frontend, with function-calling hooks into the backend to retrieve RAG context from the user's document.
@@ -87,10 +87,10 @@ graph TD
     end
 
     subgraph AI Services
-        Gemini["Google Gemini<br/>(Content Generation)"]
+        OpenAI["OpenAI<br/>(Content Generation)"]
         LlamaP["LlamaParse / LlamaCloud<br/>(Agentic Document Parsing)"]
         LangChain["LangChain<br/>(Embeddings, Text Splitting,<br/>Vector Store)"]
-        OpenAI_Img["OpenAI DALL-E<br/>(Slide Image Generation)"]
+        OpenAI_Img["OpenAI Images<br/>(Slide Image Generation)"]
     end
 
     subgraph Media Services
@@ -112,7 +112,7 @@ graph TD
     API <--> DB
     API <--> VS
     API --> LlamaP
-    API --> Gemini
+    API --> OpenAI
     API --> LangChain
     LangChain <--> VS
     API --> ElevenLabs
@@ -153,8 +153,8 @@ graph TD
 | **Runtime & Framework** | Node.js, Express 5 (ES Modules) |
 | **Database** | MongoDB Atlas, Mongoose ODM |
 | **Document Parsing** | LlamaParse via @llamaindex/llama-cloud (agentic tier) |
-| **AI / LLM** | Google Gemini (@google/genai), OpenAI (image generation) |
-| **RAG Pipeline** | LangChain, @langchain/google-genai (embeddings), @langchain/textsplitters, @langchain/mongodb (Atlas Vector Search) |
+| **AI / LLM** | OpenAI (@langchain/openai, openai SDK) |
+| **RAG Pipeline** | LangChain, @langchain/openai (embeddings), @langchain/textsplitters, @langchain/mongodb (Atlas Vector Search) |
 | **Voice & Audio** | ElevenLabs (@elevenlabs/elevenlabs-js), get-audio-duration |
 | **Video Rendering** | Remotion 4 (@remotion/renderer, @remotion/bundler), 18 custom React slide components |
 | **Media Processing** | FFmpeg (fluent-ffmpeg), Cloudinary (upload, delete, CDN) |
@@ -180,7 +180,7 @@ sequenceDiagram
     participant C as Next.js Client
     participant A as Express API
     participant LP as LlamaParse (Agentic)
-    participant G as Gemini
+    participant G as OpenAI
     participant LC as LangChain
     participant DB as MongoDB Atlas
 
@@ -197,7 +197,7 @@ sequenceDiagram
     A->>G: Generate structured notes from parsed text
     G-->>A: Beautifully formatted Markdown notes
     A->>LC: Chunk text (RecursiveCharacterTextSplitter, 1000 chars, 200 overlap)
-    LC->>LC: Generate embeddings (Gemini embedding-001)
+    LC->>LC: Generate embeddings (OpenAI text-embedding-3-small)
     LC->>DB: Store chunks + vectors in document_chunks collection
     A->>DB: Update Document (status: "ready", extractedText, notes)
 ```
@@ -209,7 +209,7 @@ sequenceDiagram
     participant U as User
     participant A as Express API
     participant VS as MongoDB Vector Store
-    participant G as Gemini LLM
+    participant G as OpenAI LLM
 
     U->>A: POST /api/ai/chat { documentId, question }
     A->>VS: similaritySearch(question, k=3, filter: documentId)
@@ -224,7 +224,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    A[Document text or notes] --> B["Gemini LLM<br/>(structured JSON output prompt)"]
+    A[Document text or notes] --> B["OpenAI LLM<br/>(structured JSON output prompt)"]
     B --> C["Parsed MCQs / Flashcards"]
     C --> D[("MongoDB<br/>Quiz / Flashcard collections")]
     D --> E["Frontend<br/>Interactive Study UI"]
@@ -239,7 +239,7 @@ Both run asynchronously — the API responds immediately with `201`, and the gen
 ```mermaid
 sequenceDiagram
     participant A as Express API
-    participant G as Gemini
+    participant G as OpenAI
     participant E as ElevenLabs
     participant CDN as Cloudinary
 
@@ -268,7 +268,7 @@ The most complex pipeline — generates complete narrated videos entirely server
 sequenceDiagram
     participant C as Client
     participant A as Express API
-    participant G as Gemini LLM
+    participant G as OpenAI LLM
     participant OAI as OpenAI DALL-E
     participant E as ElevenLabs
     participant R as Remotion Renderer
@@ -353,7 +353,7 @@ MongoDB collections managed via Mongoose:
 |---|---|
 | `users` | Auth credentials, Google OAuth, profile, subscription state, per-feature usage quotas with monthly reset |
 | `documents` | Uploaded files metadata, Cloudinary URLs, extracted text, AI-generated notes, summaries, processing status |
-| `document_chunks` | LangChain text chunks + Gemini vector embeddings (Atlas Vector Search index: `vector_index`) |
+| `document_chunks` | LangChain text chunks + OpenAI vector embeddings (Atlas Vector Search index: `vector_index`) |
 | `flashcards` | Generated flashcard sets with per-card difficulty, review count, starred status |
 | `quizzes` | AI-generated MCQs with user answers, scores, completion timestamps |
 | `chathistories` | Per-document conversation threads (user/assistant message pairs) |
